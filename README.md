@@ -52,7 +52,7 @@ troque a ativação do ambiente virtual por `source .venv/bin/activate`.
 
 1. Clone o repositório e entre na pasta:
    ```bash
-   git clone <URL-DO-REPOSITORIO>
+   git clone https://github.com/roberta-bez/p0-primeiro-fluxo-llm.git
    cd p0-primeiro-fluxo-llm
    ```
 2. Crie e ative um ambiente virtual:
