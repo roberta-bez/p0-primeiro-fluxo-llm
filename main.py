@@ -11,11 +11,13 @@ API_KEY = os.getenv("GEMINI_API_KEY")
 MODEL = os.getenv("GEMINI_MODEL")
 
 INSTRUCAO = (
-    "Você extrai dados de descrições de eventos. "
-    "Responda exatamente neste formato, sem texto extra:\n"
-    "Data: <data e horário, ou 'não informado'>\n"
-    "Local: <local, ou 'não informado'>\n"
-    "Assunto: <assunto do evento em poucas palavras, ou 'não informado'>\n"
+    "Você ajuda a organizar pedidos recebidos por WhatsApp em um pequeno negócio. "
+    "Extraia os dados da mensagem e responda exatamente neste formato, sem texto extra:\n"
+    "Cliente: <nome, ou 'não informado'>\n"
+    "Itens: <o que foi pedido e quantidades, ou 'não informado'>\n"
+    "Data/Horário: <quando, ou 'não informado'>\n"
+    "Entrega/Retirada: <entrega, retirada ou 'não informado'>\n"
+    "Observações: <pedidos especiais, ou 'não informado'>\n"
     "Nunca invente informações que não estejam no texto."
 )
 
@@ -47,7 +49,7 @@ def extrair_dados(texto: str) -> str:
 
 def main():
     verificar_configuracao()
-    texto = input("Descreva o evento: ").strip()
+    texto = input("Cole a mensagem do cliente: ").strip()
     if not texto:
         print("Nenhuma entrada fornecida.")
         return
