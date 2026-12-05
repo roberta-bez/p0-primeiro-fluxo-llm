@@ -12,11 +12,12 @@ INSTRUCAO = (
 )
 
 
-def preparar_solicitacao(texto: str) -> dict:
+def preparar_solicitacao(texto: str, config) -> dict:
     return {
         "contents": texto,
         "config": types.GenerateContentConfig(
             system_instruction=INSTRUCAO,
-            temperature=0,
+            temperature=config.temperatura,
+            max_output_tokens=config.max_tokens,
         ),
     }
