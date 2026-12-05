@@ -29,26 +29,27 @@ saída e orienta o modelo a não inventar informações.
 
 ## Estrutura do repositório
 
-```
 p0-primeiro-fluxo-llm/
 ├── src/
-│   ├── __init__.py
-│   ├── main.py          # Orquestra o fluxo; entrada e apresentação
-│   ├── config.py        # Carrega e valida o .env
-│   ├── prompt.py        # Prepara a solicitação ao modelo
-│   ├── llm_client.py    # Chamada ao Gemini e tradução de erros
-│   ├── organizer.py     # Validação da entrada e da resposta
-│   └── erros.py         # ErroAplicacao
+│ ├── **init**.py
+│ ├── main.py # Orquestra o fluxo; entrada e apresentação
+│ ├── config.py # Carrega e valida o .env (obrigatórios e opcionais)
+│ ├── prompt.py # Prepara a solicitação ao modelo
+│ ├── llm_client.py # Chamada ao Gemini, tradução de erros e logs da chamada
+│ ├── organizer.py # Validação da entrada e da resposta
+│ ├── logger.py # Configuração do registro de execução
+│ └── erros.py # ErroAplicacao
 ├── tests/
-│   ├── __init__.py
-│   └── test_simulado.py # Testes com integração simulada
-├── requirements.txt     # Dependências
-├── .env.example         # Modelo das variáveis de ambiente (sem segredos)
-├── .gitattributes       # Normaliza finais de linha
+│ ├── **init**.py
+│ ├── test_simulado.py # Testes com integração simulada (sem LLM real)
+│ └── test_local.py # Testes da lógica local (sem LLM real)
+├── logs/ # Gerada na execução; não é versionada
+├── requirements.txt # Dependências com versões fixadas
+├── .env.example # Modelo das variáveis de ambiente (sem segredos)
 ├── .gitignore
 ├── LICENSE
-└── README.md
-```
+├── README.md
+└── RELATORIO_EXECUCAO.md
 
 ## Funcionamento e organização do código
 
@@ -63,7 +64,9 @@ Cada etapa do fluxo fica em uma função ou módulo próprio:
 | Chamada ao modelo            | `src/llm_client.py` → `chamar_llm()`        | Chama o Gemini (timeout de 30 s) e traduz falhas de autenticação, rede e serviço em `ErroAplicacao` |
 | Tratamento da resposta       | `src/organizer.py` → `validar_resposta()`   | Recusa resposta vazia ou sem os cinco campos esperados                                              |
 | Apresentação do resultado    | `src/main.py` → `exibir_resultado()`        | Imprime o pedido organizado                                                                         |
-| Erros com mensagem pronta    | `src/erros.py` → `ErroAplicacao`            | Exceção cuja mensagem já é destinada ao usuário                                                     |
+| Registro de execução         | `src/logger.py` → `configurar_logger()`     | Grava eventos em logs/execucao.log, sem dados sensíveis                                             |
+
+| Erros com mensagem pronta | `src/erros.py` → `ErroAplicacao` | Exceção cuja mensagem já é destinada ao usuário |
 
 `main()` apenas orquestra essas etapas. Qualquer `ErroAplicacao` é capturado em
 um único ponto, exibido como `Erro: <explicação>` e o programa encerra com código
@@ -123,19 +126,52 @@ arquivo `.env` está listado no `.gitignore`, apenas o .env.example, sem credenc
 
 ### Variáveis de ambiente
 
-| Variável         | Obrigatória | Descrição                                    |
-| ---------------- | ----------- | -------------------------------------------- |
-| `GEMINI_API_KEY` | sim         | Chave de API do Google AI Studio             |
-| `GEMINI_MODEL`   | sim         | Identificador do modelo (`gemini-3.5-flash`) |
+### Variáveis de ambiente
+
+| Variável             | Obrigatória | Padrão | Descrição                           |
+| -------------------- | ----------- | ------ | ----------------------------------- |
+| `GEMINI_API_KEY`     | sim         | -      | Chave de API do Google AI Studio    |
+| `GEMINI_MODEL`       | sim         | -      | Identificador do modelo             |
+| `GEMINI_TEMPERATURE` | não         | `0`    | Temperatura de geração, de 0 a 2    |
+| `GEMINI_MAX_TOKENS`  | não         | `1024` | Limite de tokens da resposta        |
+| `GEMINI_TIMEOUT`     | não         | `30`   | Tempo máximo de espera, em segundos |
+| `LOG_LEVEL`          | não         | `INFO` | Nível do registro                   |
+| `LOG_DIR`            | não         | `logs` | Pasta onde o log é gravado          |
+
+Os parâmetros opcionais podem ser alterados no .env sem modificar o código. Valores não numéricos ou fora do intervalo permitido geram uma mensagem de erro clara antes de qualquer chamada ao modelo.
 
 Exemplo de `.env` preenchido:
 
 ```
 GEMINI_API_KEY=sua_chave_aqui
-GEMINI_MODEL=gemini-3.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
+
+# Parâmetros opcionais
+GEMINI_TEMPERATURE=0
+GEMINI_MAX_TOKENS=1024
+GEMINI_TIMEOUT=30
+LOG_LEVEL=INFO
+LOG_DIR=logs
 ```
 
-O valor de `GEMINI_MODEL` precisa ser um modelo habilitado para a sua chave.
+### Modelos e o que fazer se um estiver indisponível
+
+O modelo é escolhido pela variável GEMINI_MODEL no .env, sem alterar o código.
+
+Modelo Uso sugerido
+| Modelo | Uso sugerido |
+| ---------------- | ----------- |
+| `gemini-3.5-flash-lite` | Padrão do projeto, usado nos testes deste repositório |
+| `gemini-3.8-flash` | Alternativa mais leve, para tentar se o padrão estiver indisponível ou com limite de uso atingido |
+
+### Se aparecer uma destas mensagens
+
+| Mensagem | Significado | O que
+fazer |
+| ---------------- | ----------- | -------------------------------------------- |
+| `Erro: o serviço do Gemini está indisponível no momento` | O serviço está sobrecarregado ou fora do ar (erro 5xx) |Aguarde e tente de novo; se persistir, troque o modelo |
+| `Erro: limite de uso de serviço atingido` | Cota atingida (erro 429) | Aguarde alguns instantes ou troque o modelo |
+| `rro: modelo não encontrado` | O nome em GEMINI_MODEL não existe ou não está habilitado para a sua chave (erro 404) | Confira o nome no AI Studio e corrija o .env |
 
 ## Execução
 
@@ -219,19 +255,19 @@ A chave informada não é repetida na mensagem.
 
 ## Tratamento de erros
 
-| Situação                       | Mensagem exibida (resumo)                                                 | Onde é tratada            |
-| ------------------------------ | ------------------------------------------------------------------------- | ------------------------- |
-| Entrada vazia ou só espaços    | `a mensagem não pode estar vazia.`                                        | `validar_entrada()`       |
-| Credencial ou modelo ausente   | `variáveis de ambiente ausentes: GEMINI_API_KEY. Copie .env.example...`   | `carregar_configuracao()` |
-| Credencial inválida (401/403)  | `chave de API inválida ou sem permissão...`                               | `traduzir_erro_api()`     |
-| Modelo inexistente (404)       | `modelo não encontrado. Verifique o GEMINI_MODEL no .env.`                | `traduzir_erro_api()`     |
-| Limite de uso (429)            | `limite de uso de serviço atingido. Tente novamente em alguns instantes.` | `traduzir_erro_api()`     |
-| Serviço indisponível (5xx)     | `o serviço do Gemini está indisponível no momento. Tente novamente...`    | `traduzir_erro_api()`     |
-| Timeout (30 s)                 | `o serviço não respondeu em 30 segundos. Tente novamente.`                | `chamar_llm()`            |
-| Falha de comunicação           | `falha de conexão. Verifique sua internet e tente novamente.`             | `chamar_llm()`            |
-| Erro não previsto na chamada   | `erro inesperado ao consultar o LLM (<tipo do erro>).`                    | `chamar_llm()`            |
-| Resposta vazia                 | `o modelo devolveu uma resposta vazia. Tente novamente.`                  | `validar_resposta()`      |
-| Resposta em formato inesperado | `a resposta do modelo veio em formato inesperado (campos ausentes: ...)`  | `validar_resposta()`      |
+| Situação                       | Mensagem exibida (resumo)                                                                     | Onde é tratada            |
+| ------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------- |
+| Entrada vazia ou só espaços    | `a mensagem não pode estar vazia.`                                                            | `validar_entrada()`       |
+| Credencial ou modelo ausente   | `variáveis de ambiente ausentes: GEMINI_API_KEY. Copie .env.example...`                       | `carregar_configuracao()` |
+| Credencial inválida (401/403)  | `chave de API inválida ou sem permissão...`                                                   | `traduzir_erro_api()`     |
+| Modelo inexistente (404)       | `modelo não encontrado. Verifique o GEMINI_MODEL no .env.`                                    | `traduzir_erro_api()`     |
+| Limite de uso (429)            | `limite de uso de serviço atingido. Tente novamente em alguns instantes.`                     | `traduzir_erro_api()`     |
+| Serviço indisponível (5xx)     | `o serviço do Gemini está indisponível no momento. Tente novamente...`                        | `traduzir_erro_api()`     |
+| Timeout (30 s)                 | `o serviço não respondeu em 30 segundos. Tente novamente.`                                    | `chamar_llm()`            |
+| Falha de comunicação           | `falha de conexão. Verifique sua internet e tente novamente.`                                 | `chamar_llm()`            |
+| Erro não previsto na chamada   | `exceção RuntimeError simulada e mensagem erro inesperado ao consultar o LLM (RuntimeError).` | `chamar_llm()`            |
+| Resposta vazia                 | `o modelo devolveu uma resposta vazia. Tente novamente.`                                      | `validar_resposta()`      |
+| Resposta em formato inesperado | `a resposta do modelo veio em formato inesperado (campos ausentes: ...)`                      | `validar_resposta()`      |
 
 Todas aparecem com o prefixo `Erro:` e o programa encerra com código 1. Se o
 serviço estiver indisponível, o programa apenas informa; a recuperação do
@@ -242,7 +278,7 @@ serviço depende do provedor (ou, em infraestrutura institucional, da equipe té
 Os testes estão divididos em dois grupos, para deixar claro o que foi
 verificado com o serviço real e o que foi verificado com integração simulada.
 
-### Testes reais
+### Testes simulados e locais (sem chamada ao LLM)
 
 Executados com `py -m src.main`, alterando o `.env` ou a entrada conforme a coluna "Como provocar".
 
@@ -290,3 +326,5 @@ tradução dos códigos de erro (401, 403, 404, 429, e erros de servidor 5xx), t
   correção do conteúdo.
 - Há um único modelo configurado e nenhuma tentativa automática de repetir a
   chamada ou trocar de modelo em caso de indisponibilidade.
+- O log é um único arquivo que cresce a cada execução e não tem rotação automática.
+- Não há integração com a API do WhatsApp, interface gráfica, banco de dados nem implantação.
