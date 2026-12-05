@@ -362,3 +362,11 @@ Os resultados valem para a execução em que foram observados, porque a redaçã
 - Há um único modelo configurado e nenhuma tentativa automática de repetir a chamada ou trocar de modelo em caso de indisponibilidade.
 - O log é um único arquivo que cresce a cada execução e não tem rotação automática.
 - Não há integração com a API do WhatsApp, interface gráfica, banco de dados nem implantação.
+
+### Link para o vídeo
+
+[Extrator de Pedidos de WhatsApp com LLM, Trends IA P0 - Roberta Bezerra](https://www.youtube.com/watch?v=BgRzLxALk8I)
+
+---
+
+Projeto desenvolvido para o programa de capacitação **Trends IA**, por Roberta Bezerra.
